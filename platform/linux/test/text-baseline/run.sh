@@ -36,7 +36,16 @@ capture() {
         timeout 45s xvfb-run -a -s '-screen 0 720x720x24 +extension GLX +render -noreset' \
         "$sim" "$WORK/project/main.lua" > "$OUT/$label/simulator.log" 2>&1
     grep -q '^\[TEXT\] done' "$OUT/$label/simulator.log"
-    find "$WORK/$label/.Solar2D/Sandbox" -type f -name '*.png' -exec cp {} "$OUT/$label/" \;
+    local name
+    for name in normal leading accent newline wrapped left center right normal26; do
+        local -a matches
+        mapfile -t matches < <(find "$WORK/$label/.Solar2D/Sandbox" -type f -name "$name.png")
+        if [[ ${#matches[@]} != 1 || ! -s "${matches[0]}" ]]; then
+            echo "Missing or ambiguous fresh capture: $label/$name.png" >&2
+            return 1
+        fi
+        cp "${matches[0]}" "$OUT/$label/$name.png"
+    done
 }
 
 if [[ "$SINGLE" = 1 ]]; then
