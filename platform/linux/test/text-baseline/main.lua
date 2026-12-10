@@ -13,7 +13,7 @@ local function add(name, font, text, x, y, width, height, align, size)
     }
     local label = display.newText(options)
     label:setFillColor(1)
-    cases[#cases + 1] = {name = name, group = group, label = label}
+    cases[#cases + 1] = {name = name, group = group, label = label, font = font, size = size or 32}
 end
 
 -- Same outlines, different leading. Fixed-size black backgrounds make
@@ -34,6 +34,8 @@ timer.performWithDelay(1000, function()
     for _, case in ipairs(cases) do
         local t = case.label
         print(string.format("[TEXT] %s %.3f %.3f %.3f", case.name, t.width, t.height, t.baselineOffset))
+        local m = graphics.getFontMetrics(case.font, case.size)
+        print(string.format("[METRICS] %s %.3f %.3f %.3f %.3f", case.name, m.ascent, m.descent, m.height, m.leading))
         display.save(case.group, {
             filename = case.name .. ".png", baseDir = system.DocumentsDirectory,
             captureOffscreenArea = false, isFullResolution = false,

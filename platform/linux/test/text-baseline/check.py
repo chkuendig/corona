@@ -48,6 +48,15 @@ def check_run(path, corrected, label):
         )
     }
     assert set(dimensions) == set(cases), dimensions
+    reported_metrics = {
+        name: tuple(map(float, (a, d, h, l)))
+        for name, a, d, h, l in re.findall(
+            r"\[METRICS\] (\w+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)",
+            (path / "simulator.log").read_text(errors="replace"),
+        )
+    }
+    if corrected:
+        assert set(reported_metrics) == set(cases), reported_metrics
     for name in cases:
         file = path / (name + ".png")
         im = Image.open(file).convert("RGB")
@@ -55,6 +64,13 @@ def check_run(path, corrected, label):
         w, h, offset = dimensions[name]
         font = fonts["Normal26" if name == "normal26" else "Normal" if name == "normal" else "Leading"]
         ascent, descent, advance = metrics(font)
+        if corrected:
+            a, d, height, leading = reported_metrics[name]
+            close(a, ascent, 0.001)
+            close(d, descent, 0.001)
+            close(height, ascent - descent, 0.001)
+            close(leading, advance - (ascent - descent), 0.001)
+            close(height + leading, advance, 0.001)
         lines = 2 if name in ("newline", "wrapped") else 1
         expected_height = 110 if name in ("left", "center", "right") else lines * advance
         close(h, expected_height, 0)
@@ -105,7 +121,7 @@ def check_run(path, corrected, label):
 
 if args.single:
     check_run(out, corrected=True, label="single")
-    print("PASS: centered leading, expected line spacing, alignment, glyph bounds and baselineOffset")
+    print("PASS: centered leading, expected line spacing, alignment, glyph bounds, baselineOffset and font metrics")
 else:
     before = check_run(out / "before", corrected=False, label="before")
     after = check_run(out / "after", corrected=True, label="after")
@@ -126,4 +142,4 @@ else:
         comparison.paste(before[name][0], (0, i * 140))
         comparison.paste(after[name][0], (200, i * 140))
     comparison.save(out / "comparison.png")
-    print("PASS: centered leading, unchanged zero-line-gap pixels, line spacing, alignment, glyph bounds and baselineOffset")
+    print("PASS: centered leading, unchanged zero-line-gap pixels, line spacing, alignment, glyph bounds, baselineOffset and font metrics")

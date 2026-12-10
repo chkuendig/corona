@@ -33,6 +33,8 @@ accented glyphs with descenders, an explicit newline, wrapping, and left,
 center and right alignment in an explicit-height box. Text dimensions and
 line advance must match the expected geometry; the first baseline reported
 by `object.baselineOffset` must agree with the actual bitmap coordinates.
+The corrected build must also report `graphics.getFontMetrics()` with height
+equal to ascent minus descent, and height plus leading equal to line advance.
 Each line must contain the expected full ink bounds. The representative
 sample must be centered within 1.5 px in both corrected fixtures. Pair mode
 also verifies unchanged dimensions, unchanged pixels for both zero-line-gap

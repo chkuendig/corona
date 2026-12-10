@@ -667,8 +667,9 @@ namespace Rtt
 
 		*ascent = face->size->metrics.ascender >> 6;
 		*descent = face->size->metrics.descender >> 6;
-		*height = face->size->metrics.height >> 6;
-		*leading = *height - *ascent - *descent;
+		// The public height excludes leading; FreeType height is the line advance.
+		*height = *ascent - *descent;
+		*leading = (face->size->metrics.height >> 6) - *height;
 
 		FT_Done_Face(face);
 		return true;
