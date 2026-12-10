@@ -25,6 +25,8 @@
 #include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <string>
+#include <vector>
 
 #if defined(Rtt_WIN_ENV)
 #include "Interop/Ipc/CommandLine.h"
@@ -182,8 +184,6 @@ int luaload_webPackageApp(lua_State* L);
 
 // ----------------------------------------------------------------------------
 
-#define kDefaultNumBytes 128
-
 WebAppPackager::WebAppPackager( const MPlatformServices& services )
 :	Super( services, TargetDevice::kWebPlatform )
 {
@@ -220,18 +220,15 @@ int WebAppPackager::Build(AppPackagerParams* params, const char* tmpDirBase)
 	bool createFBInstantArchive = webParams->createFBInstantArchive;
 	time_t startTime = time(NULL);
 
-	const char tmpTemplate[] = "CLtmpXXXXXX";
-	char tmpDir[kDefaultNumBytes]; Rtt_ASSERT(kDefaultNumBytes > (strlen(tmpDirBase) + strlen(tmpTemplate)));
-
-	const char* lastChar = tmpDirBase + strlen(tmpDirBase) - 1;
-	if (lastChar[0] == LUA_DIRSEP[0])
+	std::string tmpTemplate(tmpDirBase);
+	if (!tmpTemplate.empty() && tmpTemplate.back() != LUA_DIRSEP[0])
 	{
-		snprintf(tmpDir, kDefaultNumBytes, "%s%s", tmpDirBase, tmpTemplate);
+		tmpTemplate += LUA_DIRSEP;
 	}
-	else
-	{
-		snprintf(tmpDir, kDefaultNumBytes, "%s" LUA_DIRSEP "%s", tmpDirBase, tmpTemplate);
-	}
+	tmpTemplate += "CLtmpXXXXXX";
+	std::vector<char> tmpPath(tmpTemplate.begin(), tmpTemplate.end());
+	tmpPath.push_back('\0');
+	char* tmpDir = tmpPath.data();
 
 	String debugBuildProcessPref;
 	GetServices().GetPreference("debugBuildProcess", &debugBuildProcessPref);
@@ -242,9 +239,12 @@ int WebAppPackager::Build(AppPackagerParams* params, const char* tmpDirBase)
 	}
 
 
-	// This is not as foolproof as mkdtemp() but has the advantage of working on Win32
-	char* tmp = mktemp(tmpDir);
-	if (Rtt_MakeDirectory(tmp) == false)
+#if defined(Rtt_LINUX_ENV)
+	if (!Rtt_MakeDirectory(tmpDirBase) || !Rtt_MakeTempDirectory(tmpDir))
+#else
+	// mktemp() is used on Win32.
+	if (!mktemp(tmpDir) || !Rtt_MakeDirectory(tmpDir))
+#endif
 	{
 		// Note that the failing mkdir() that brought us here is a member of the AndroidAppPackager class
 		String tmpString;

@@ -74,24 +74,27 @@ void splitString(vector<string>& cont, const string& str, const string& delims)
 const char* GetStartupPath(string* exeFileName)
 {
 	static char buf[PATH_MAX + 1];
-	ssize_t count = readlink("/proc/self/exe", buf, PATH_MAX);
-	if (count < 0)
+	static const char* exeName = NULL;
+	if (!exeName)
 	{
-		// readlink() failed
-		count = 0;
+		ssize_t count = readlink("/proc/self/exe", buf, PATH_MAX);
+		if (count <= 0 || count == PATH_MAX)
+		{
+			return NULL;
+		}
+		buf[count] = 0;
+		char* filename = strrchr(buf, '/');
+		if (!filename)
+		{
+			return NULL;
+		}
+		*filename = 0;
+		exeName = filename + 1;
 	}
-	buf[count] = 0;
-
-	// remove file name
-	char* filename = strrchr(buf, '/');
-	Rtt_ASSERT(filename);
-
 	if (exeFileName)
 	{
-		*exeFileName = filename + 1;
+		*exeFileName = exeName;
 	}
-
-	*filename = 0;
 
 	return buf;
 }

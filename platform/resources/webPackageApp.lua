@@ -180,26 +180,40 @@ end
 
 local function gzip( path, appname, ext, destFile )
 	local dst = pathJoin(path, destFile)
-	if windows then
-		local src = ''
-		for i = 1, #ext do	
-			src = src .. '"' .. pathJoin(path, appname .. ext[i]) .. '"'
-			src = src .. ' '
+	for i = 1, #ext do
+		if not file_exists(pathJoin(path, appname .. ext[i])) then
+			return 'Missing archive input: ' .. appname .. ext[i]
 		end
-		local cmd = '""%CORONA_PATH%\\7za.exe" a -tzip "' .. dst .. '" ' ..  src
-		processExecute(cmd);
-	else
-		local src = ''
-		for i = 1, #ext do	
-			src = src .. appname .. ext[i]
-			src = src .. ' '
-		end
-		local cmd = 'cd '.. quoteString(path) .. ' && /usr/bin/zip "' .. dst .. '" ' .. src
-		os.execute(cmd)
 	end
 
-	-- delete source files
-	for i = 1, #ext do	
+	local status
+	if windows then
+		local src = ''
+		for i = 1, #ext do
+			src = src .. '"' .. pathJoin(path, appname .. ext[i]) .. '" '
+		end
+		local cmd = '""%CORONA_PATH%\\7za.exe" a -tzip "' .. dst .. '" ' .. src
+		status = processExecute(cmd)
+	else
+		local function quoteShell(value)
+			return "'" .. value:gsub("'", "'\\''") .. "'"
+		end
+		local src = ''
+		for i = 1, #ext do
+			src = src .. quoteShell('./' .. appname .. ext[i]) .. ' '
+		end
+		local cmd = 'cd ' .. quoteShell(path) .. ' && /usr/bin/zip -MM ' .. quoteShell('./' .. destFile) .. ' ' .. src
+		status = os.execute(cmd)
+		if status == 0 then
+			status = os.execute('cd ' .. quoteShell(path) .. ' && /usr/bin/unzip -tq ' .. quoteShell('./' .. destFile))
+		end
+	end
+	if status ~= 0 or not file_exists(dst) then
+		return 'Failed to create archive: ' .. dst
+	end
+
+	-- Delete inputs only after the archive succeeds.
+	for i = 1, #ext do
 		os.remove(pathJoin(path, appname .. ext[i]))
 	end
 end
@@ -816,7 +830,8 @@ function webPackageApp( options )
 	if (res ~= nil) then return res end
 
 	-- compress .js & .wasm into .bin
-	gzip(webappFolder, args.applicationName , {'.js', '.wasm'}, args.applicationName .. '.bin')
+	err = gzip(webappFolder, args.applicationName, {'.js', '.wasm'}, args.applicationName .. '.bin')
+	if err then return err end
 	log3('Created ' .. args.applicationName .. '.bin')
 	--
 	-- build FB Instant app

@@ -11,6 +11,7 @@
 #include "Rtt_LinuxSimulator.h"
 #include "Rtt_LinuxUtils.h"
 #include "Rtt_LinuxCEF.h"
+#include <cstdio>
 
 using namespace std;
 
@@ -18,9 +19,15 @@ smart_ptr<Rtt::SolarApp> app;
 
 int main(int argc, char* argv[])
 {
+	const char* startupPath = GetStartupPath(NULL);
+	if (!startupPath)
+	{
+		fprintf(stderr, "ERROR: failed to locate the simulator executable\n");
+		return 1;
+	}
 	Rtt::InitCEF(argc, argv);
 
-	string resourcesDir = GetStartupPath(NULL);
+	string resourcesDir = startupPath;
 	resourcesDir.append("/Resources");
 
 	string arg;

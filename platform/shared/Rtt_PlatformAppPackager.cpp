@@ -30,6 +30,7 @@
 #elif defined(Rtt_LINUX_ENV)
 //  #include <uuid/uuid.h>
 	#include <unistd.h>
+	#include <filesystem>
 #else
 #	include <copyfile.h>
 #	include <fnmatch.h>
@@ -283,6 +284,10 @@ PlatformAppPackager::mkdir( const char *sDir )
 	{
 		hasSucceeded = true;
 	}
+#elif defined(Rtt_LINUX_ENV)
+	std::error_code error;
+	std::filesystem::create_directories(sDir, error);
+	hasSucceeded = !error;
 #else
 	const char kCmdFormat[] = "mkdir -p \"%s\"";
 	char cmd[kDefaultNumBytes]; 
@@ -327,6 +332,14 @@ PlatformAppPackager::rmdir( const char *sDir )
 #else
 	result = Interop::Ipc::CommandLine::RunShellCommandUntilExit(utf16CommandLine.c_str()).GetExitCode();
 #endif
+#elif defined(Rtt_LINUX_ENV)
+	std::error_code error;
+	std::filesystem::remove_all(sDir, error);
+	if (error)
+	{
+		Rtt_Log("Failed to remove %s: %s\n", sDir, error.message().c_str());
+	}
+	result = error ? -1 : 0;
 #else
 	char cmd[kDefaultNumBytes];
 	snprintf( cmd, kDefaultNumBytes, "rm -rf \"%s\"", sDir );

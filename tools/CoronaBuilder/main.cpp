@@ -16,6 +16,8 @@
 #include <vector>
 #include <cstdlib>
 #include <cstdio>
+#include <filesystem>
+#include "Core/Rtt_String.h"
 
 #include "Core/Rtt_FileSystem.h"
 
@@ -23,6 +25,12 @@ using namespace std;
 
 int main(int argc, const char *argv[])
 {
+	const char *startupPath = GetStartupPath(NULL);
+	if (!startupPath)
+	{
+		fprintf(stderr, "ERROR: failed to locate the builder executable\n");
+		return 1;
+	}
 	int result = 0;
 
 	string pathToApp;
@@ -55,14 +63,28 @@ int main(int argc, const char *argv[])
 	cachesDir = sandboxDir + "/CachedFiles";
 	systemCachesDir = sandboxDir + "/.system";
 
-	Rtt::LinuxConsolePlatform *platform = new Rtt::LinuxConsolePlatform(pathToApp.c_str(), documentsDir.c_str(), temporaryDir.c_str(), cachesDir.c_str(), systemCachesDir.c_str(), skinDir.c_str(), GetStartupPath(NULL));
+	Rtt::LinuxConsolePlatform *platform = new Rtt::LinuxConsolePlatform(pathToApp.c_str(), documentsDir.c_str(), temporaryDir.c_str(), cachesDir.c_str(), systemCachesDir.c_str(), skinDir.c_str(), startupPath);
 	Rtt::LinuxPlatformServices services(platform);
 
 	Rtt::CoronaBuilder builder(*platform, services);
 	result = builder.Main(argc, argv);
 
-	// remove this run's temporary dir
-	Rtt_DeleteDirectory(sandboxDir.c_str());
+	// Match the Android packager's preference, and never follow directory symlinks.
+	Rtt::String retainTmpDir;
+	services.GetPreference("retainBuildTmpDir", &retainTmpDir);
+	if (Rtt_StringCompare(retainTmpDir, "1") == 0)
+	{
+		fprintf(stderr, "Retaining builder temporary directory: %s\n", sandboxDir.c_str());
+	}
+	else
+	{
+		std::error_code error;
+		std::filesystem::remove_all(sandboxDir, error);
+		if (error)
+		{
+			fprintf(stderr, "WARNING: could not remove %s: %s\n", sandboxDir.c_str(), error.message().c_str());
+		}
+	}
 
 	return result;
 }
